@@ -20,7 +20,9 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Locale;
@@ -73,6 +75,17 @@ public class Estilo {
 
     public static Font fuente(int estilo, int tamanio) {
         return new Font(FAMILIA, estilo, tamanio);
+    }
+
+    /**
+     * Da a la ventana el tamaño y el tamaño minimo indicados, sin pasarse del espacio libre
+     * de la pantalla: en una laptop pequeña o con la escala de Windows al 125-150% una
+     * ventana fija de 1320 px no cabria entera y quedaria cortada.
+     */
+    public static void ajustarTamanio(Window ventana, int ancho, int alto, int anchoMinimo, int altoMinimo) {
+        Rectangle libre = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        ventana.setMinimumSize(new Dimension(Math.min(anchoMinimo, libre.width), Math.min(altoMinimo, libre.height)));
+        ventana.setSize(Math.min(ancho, libre.width), Math.min(alto, libre.height));
     }
 
     /** Da formato de colones con 2 decimales, por ejemplo: ₡1,500.50 */

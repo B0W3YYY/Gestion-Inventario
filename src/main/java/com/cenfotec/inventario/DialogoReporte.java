@@ -14,7 +14,6 @@ import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.Locale;
@@ -68,8 +67,7 @@ public class DialogoReporte extends JDialog {
         setContentPane(contenido);
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(860, 580);
-        setMinimumSize(new Dimension(700, 460));
+        Estilo.ajustarTamanio(this, 860, 580, 700, 460);
         setLocationRelativeTo(padre);
     }
 

@@ -7,15 +7,19 @@ import java.util.Locale;
  * Lista enlazada simple de Productos. Implementa las operaciones habituales:
  * insercion al inicio y al final, busqueda, modificacion, eliminacion y los
  * calculos del reporte de costos (todos recorriendo la lista nodo por nodo).
+ * Ademas de la cabeza guarda la cola (el ultimo nodo), asi insertar al final
+ * no necesita recorrer la lista: es O(1), igual que insertar al inicio.
  */
 public class ListaProductos {
 
     private Nodo cabeza;
+    private Nodo cola;
     private int tamanio;
 
     /** Crea una lista vacia. */
     public ListaProductos() {
         this.cabeza = null;
+        this.cola = null;
         this.tamanio = 0;
     }
 
@@ -34,26 +38,26 @@ public class ListaProductos {
         return cabeza;
     }
 
-    /** Inserta un producto al inicio de la lista. */
+    /** Inserta un producto al inicio de la lista (el nuevo nodo pasa a ser la cabeza). */
     public void insertarAlInicio(Producto producto) {
         Nodo nuevo = new Nodo(producto);
         nuevo.setSiguiente(cabeza);
         cabeza = nuevo;
+        if (cola == null) {
+            cola = nuevo; // la lista estaba vacia: el nuevo nodo tambien es el ultimo
+        }
         tamanio++;
     }
 
-    /** Inserta un producto al final de la lista. */
+    /** Inserta un producto al final de la lista, enlazandolo despues de la cola (sin recorrer la lista). */
     public void insertarAlFinal(Producto producto) {
         Nodo nuevo = new Nodo(producto);
         if (estaVacia()) {
             cabeza = nuevo;
         } else {
-            Nodo actual = cabeza;
-            while (actual.getSiguiente() != null) {
-                actual = actual.getSiguiente();
-            }
-            actual.setSiguiente(nuevo);
+            cola.setSiguiente(nuevo);
         }
+        cola = nuevo;
         tamanio++;
     }
 
@@ -143,6 +147,9 @@ public class ListaProductos {
 
         if (mismoNombre(cabeza.getProducto().getNombre(), nombre)) {
             cabeza = cabeza.getSiguiente();
+            if (cabeza == null) {
+                cola = null; // era el unico nodo: la lista queda vacia
+            }
             tamanio--;
             return true;
         }
@@ -152,6 +159,9 @@ public class ListaProductos {
         while (actual != null) {
             if (mismoNombre(actual.getProducto().getNombre(), nombre)) {
                 anterior.setSiguiente(actual.getSiguiente());
+                if (actual == cola) {
+                    cola = anterior; // se elimino el ultimo: el anterior pasa a ser la cola
+                }
                 tamanio--;
                 return true;
             }

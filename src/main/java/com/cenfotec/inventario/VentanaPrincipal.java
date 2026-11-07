@@ -109,8 +109,7 @@ public class VentanaPrincipal extends JFrame {
         setContentPane(raiz);
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE); // al cerrarla se vuelve al menu de consola
-        setMinimumSize(new Dimension(1240, 640));
-        setSize(1320, 780);
+        Estilo.ajustarTamanio(this, 1320, 780, 1240, 640);
         setLocationRelativeTo(null);
 
         actualizarVista();

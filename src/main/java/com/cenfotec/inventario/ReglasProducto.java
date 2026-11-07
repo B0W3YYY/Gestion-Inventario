@@ -93,19 +93,18 @@ public class ReglasProducto {
         if (texto.isEmpty()) {
             throw new IllegalArgumentException("Ingrese el precio.");
         }
-        double valor;
-        try {
-            valor = Double.parseDouble(texto);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("El precio debe ser un número válido.");
-        }
-        // NaN ("not a number") no es menor ni mayor que nada, por eso se revisa aparte.
-        if (Double.isNaN(valor)) {
-            throw new IllegalArgumentException("El precio debe ser un número válido.");
-        }
-        if (valor < 0) {
+        if (texto.startsWith("-")) {
             throw new IllegalArgumentException("El precio no puede ser negativo.");
         }
+        if (texto.contains(",")) {
+            throw new IllegalArgumentException("Use punto para los decimales y no use comas, ej. 1500.50.");
+        }
+        // Solo digitos con un punto decimal opcional: Double.parseDouble por si solo tambien
+        // aceptaria textos como "1e3", "15f", "0x10" o "Infinity", que no son precios.
+        if (!texto.matches("\\d+(\\.\\d*)?|\\.\\d+")) {
+            throw new IllegalArgumentException("El precio debe ser un número, ej. 1500.50.");
+        }
+        double valor = Double.parseDouble(texto);
         if (valor > PRECIO_MAXIMO) {
             throw new IllegalArgumentException("El precio máximo es "
                     + String.format(Locale.US, "%,d", PRECIO_MAXIMO) + " colones.");

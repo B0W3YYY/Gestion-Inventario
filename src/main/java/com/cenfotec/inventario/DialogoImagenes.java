@@ -5,23 +5,31 @@ import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BaseMultiResolutionImage;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -91,8 +99,7 @@ public class DialogoImagenes extends JDialog {
 
         mostrarMiniaturas();
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(800, 560);
-        setMinimumSize(new Dimension(800, 420)); // siempre caben 3 miniaturas por fila
+        Estilo.ajustarTamanio(this, 800, 560, 800, 420); // con 800 px de ancho caben 3 miniaturas por fila
         setLocationRelativeTo(padre);
     }
 
@@ -112,12 +119,7 @@ public class DialogoImagenes extends JDialog {
         imagen.setPreferredSize(new Dimension(ANCHO_MINIATURA, ALTO_MINIATURA));
         BufferedImage original = ReglasProducto.leerImagen(ReglasProducto.archivoDeRuta(ruta));
         if (original != null) {
-            // Se reduce la imagen manteniendo su proporcion para que quepa en la miniatura.
-            double escala = Math.min(1.0, Math.min((double) ANCHO_MINIATURA / original.getWidth(),
-                    (double) ALTO_MINIATURA / original.getHeight()));
-            int ancho = Math.max(1, (int) (original.getWidth() * escala));
-            int alto = Math.max(1, (int) (original.getHeight() * escala));
-            imagen.setIcon(crearIcono(original, ancho, alto));
+            imagen.setIcon(crearIcono(original, ANCHO_MINIATURA, ALTO_MINIATURA));
         } else {
             imagen.setText("Imagen no disponible"); // el archivo se movio o se borro
             imagen.setForeground(Estilo.TEXTO_SECUNDARIO);
@@ -132,15 +134,52 @@ public class DialogoImagenes extends JDialog {
                 BorderFactory.createLineBorder(Estilo.BORDE), BorderFactory.createEmptyBorder(8, 8, 8, 8)));
         tarjeta.add(imagen, BorderLayout.CENTER);
         tarjeta.add(nombreArchivo, BorderLayout.SOUTH);
+        if (original != null) {
+            imagen.setToolTipText("Clic para ver la imagen en grande");
+            imagen.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            imagen.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    verEnGrande(original, ruta);
+                }
+            });
+        }
         return tarjeta;
     }
 
+    /** Muestra la imagen en una ventana aparte, lo mas grande que quepa en la pantalla (Esc la cierra). */
+    private void verEnGrande(BufferedImage original, String ruta) {
+        Rectangle pantalla = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        JLabel imagen = new JLabel(crearIcono(original, pantalla.width * 8 / 10, pantalla.height * 7 / 10));
+        JLabel datos = Estilo.crearEtiqueta(ruta + "   ·   " + original.getWidth() + " × " + original.getHeight() + " px",
+                Font.PLAIN, 12, Estilo.TEXTO_SECUNDARIO);
+
+        JDialog visor = new JDialog(this, new File(ruta).getName(), true);
+        JPanel contenido = new JPanel(new BorderLayout(0, 10));
+        contenido.setBackground(Estilo.PANEL);
+        contenido.setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
+        contenido.add(imagen, BorderLayout.CENTER);
+        contenido.add(datos, BorderLayout.SOUTH);
+        visor.setContentPane(contenido);
+        visor.getRootPane().registerKeyboardAction(e -> visor.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        visor.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        visor.pack();
+        visor.setLocationRelativeTo(this);
+        visor.setVisible(true);
+    }
+
     /**
-     * Crea el icono de la miniatura de ancho x alto. Windows suele ampliar todo (ej. escala
+     * Crea el icono de la imagen reducida para que quepa en anchoMaximo x altoMaximo, manteniendo
+     * su proporcion (las imagenes pequeñas no se agrandan). Windows suele ampliar todo (ej. escala
      * 125%): una imagen de 180 px se dibujaria estirada en 225 px reales y se veria borrosa.
      * Por eso tambien se prepara una version al tamaño real en pantalla, y Swing usa esa.
      */
-    private Icon crearIcono(BufferedImage original, int ancho, int alto) {
+    private Icon crearIcono(BufferedImage original, int anchoMaximo, int altoMaximo) {
+        double reduccion = Math.min(1.0, Math.min((double) anchoMaximo / original.getWidth(),
+                (double) altoMaximo / original.getHeight()));
+        int ancho = Math.max(1, (int) (original.getWidth() * reduccion));
+        int alto = Math.max(1, (int) (original.getHeight() * reduccion));
         BufferedImage normal = escalar(original, ancho, alto);
         GraphicsConfiguration pantalla = getGraphicsConfiguration();
         double escalaPantalla = (pantalla == null) ? 1.0 : pantalla.getDefaultTransform().getScaleX();
