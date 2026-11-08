@@ -26,6 +26,9 @@ public class Main {
 
     private static Scanner scanner;
 
+    /** Lista del avance 1: se crea una sola vez para que sus productos se conserven al volver a la opcion 7. */
+    private static final ListaProductos listaAvance1 = new ListaProductos();
+
     /** Punto de entrada: crea la Tienda, ofrece cargar datos de ejemplo y abre el menu. */
     public static void main(String[] args) {
         // 1. Lector de consola (con la codificacion correcta para las tildes).
@@ -87,7 +90,7 @@ public class Main {
                     atenderCliente(tienda);
                     break;
                 case 7:
-                    menuAvance1(new ListaProductos());
+                    menuAvance1(listaAvance1);
                     break;
                 case 0:
                     System.out.println("Gracias por usar el sistema. Hasta luego!");
