@@ -2,7 +2,8 @@ package com.cenfotec.inventario;
 
 /**
  * Cliente de la tienda. Tiene una prioridad (1 = basico, 2 = afiliado, 3 = premium)
- * que decide su turno en la cola, y un carrito que es una ListaProductos.
+ * que decide su turno en la cola, un carrito que es una ListaProductos y una ubicacion
+ * de entrega, que es un vertice del mapa (Grafo) de la Tienda.
  */
 public class Cliente {
 
@@ -10,22 +11,38 @@ public class Cliente {
     private String identificacion;
     private int prioridad;
     private ListaProductos carrito;
+    private String ubicacion;
 
     /**
      * Crea un cliente con el carrito vacio.
-     * Lanza IllegalArgumentException si el nombre esta vacio o la prioridad no es 1, 2 o 3.
+     * Lanza IllegalArgumentException si el nombre o la ubicacion estan vacios
+     * o si la prioridad no es 1, 2 o 3.
      */
-    public Cliente(String nombre, String identificacion, int prioridad) {
+    public Cliente(String nombre, String identificacion, int prioridad, String ubicacion) {
         if (nombre == null || nombre.trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre del cliente no puede estar vacio.");
         }
         if (prioridad < 1 || prioridad > 3) {
             throw new IllegalArgumentException("La prioridad debe ser 1, 2 o 3.");
         }
+        if (ubicacion == null || ubicacion.trim().isEmpty()) {
+            throw new IllegalArgumentException("La ubicacion del cliente no puede estar vacia.");
+        }
         this.nombre = nombre.trim();
         this.identificacion = identificacion;
         this.prioridad = prioridad;
         this.carrito = new ListaProductos();
+        this.ubicacion = ubicacion.trim();
+    }
+
+    /** Retorna la ubicacion de entrega del cliente (nombre de un vertice del mapa). */
+    public String getUbicacion() {
+        return ubicacion;
+    }
+
+    /** Cambia la ubicacion (la Tienda la usa para guardar el nombre tal como esta en el mapa). */
+    public void setUbicacion(String ubicacion) {
+        this.ubicacion = ubicacion;
     }
 
     /** Retorna el nombre del cliente. */

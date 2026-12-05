@@ -15,8 +15,9 @@ import java.util.function.Function;
 
 /**
  * Clase principal del programa. Contiene la rutina main() y el menu() de consola
- * de la Tienda (Avance 2): inventario en un arbol, clientes en una cola de prioridad
- * y compra con el carrito (ListaProductos) de cada cliente.
+ * de la Tienda (version final): inventario en un arbol, clientes en una cola de prioridad,
+ * compra con el carrito (ListaProductos) de cada cliente y mapa de entregas en un grafo
+ * ponderado no dirigido, donde se busca la ruta mas corta con Dijkstra.
  * El menu del avance 1 (lista enlazada e interfaz grafica) se conserva como
  * opcion secundaria en menuAvance1(). Las reglas de los datos estan en ReglasProducto, compartidas
  * con la interfaz grafica.
@@ -26,26 +27,33 @@ public class Main {
 
     private static Scanner scanner;
 
-    /** Lista del avance 1: se crea una sola vez para que sus productos se conserven al volver a la opcion 7. */
+    /** Lista del avance 1: se crea una sola vez para que sus productos se conserven al volver a la opcion 11. */
     private static final ListaProductos listaAvance1 = new ListaProductos();
 
-    /** Punto de entrada: crea la Tienda, ofrece cargar datos de ejemplo y abre el menu. */
+    /** Ubicacion de la tienda en el mapa de entregas (vertice de donde salen todas las rutas). */
+    private static final String UBICACION_TIENDA = "San Pedro";
+
+    /** Punto de entrada: crea la Tienda, carga el mapa basico, ofrece datos de ejemplo y abre el menu. */
     public static void main(String[] args) {
         // 1. Lector de consola (con la codificacion correcta para las tildes).
         scanner = new Scanner(System.in, codificacionEntrada());
-        // 2. La tienda: inventario (arbol) + cola de clientes.
-        Tienda tienda = new Tienda("Super Cenfotec");
-        // 3. Datos de ejemplo opcionales para probar rapido.
+        // 2. La tienda: inventario (arbol) + cola de clientes + mapa de entregas (grafo).
+        Tienda tienda = new Tienda("Super Cenfotec", UBICACION_TIENDA);
+        // 3. Mapa basico de entregas: siempre se carga, para poder operar desde el inicio.
+        cargarMapaBasico(tienda.getMapa());
+        System.out.println("Mapa de entregas listo: " + tienda.getMapa().getCantidadVertices() + " ubicaciones y "
+                + tienda.getMapa().getCantidadAristas() + " conexiones. Tienda ubicada en " + UBICACION_TIENDA + ".");
+        // 4. Datos de ejemplo opcionales para probar rapido.
         if (preguntarSiNo("Desea cargar 10 productos de ejemplo? (s/n)")) {
             cargarDatosDemo(tienda);
             System.out.println("Se cargaron " + tienda.getInventario().contarProductos() + " productos de ejemplo.");
         }
-        // 4. Menu principal de la tienda.
+        // 5. Menu principal de la tienda.
         menu(tienda);
     }
 
     // ------------------------------------------------------------------
-    // Menu de la tienda (Avance 2)
+    // Menu de la tienda (version final)
     // ------------------------------------------------------------------
 
     /** Menu principal de la tienda; se repite hasta que el usuario elige 0. */
@@ -57,16 +65,25 @@ public class Main {
             System.out.println("   " + tienda.getNombre() + " - Menu principal");
             System.out.println("==========================================");
             System.out.println("Productos en inventario: " + tienda.getInventario().contarProductos()
-                    + "  |  Clientes en cola: " + tienda.getColaClientes().getTamanio());
-            System.out.println("1. Agregar producto al inventario");
-            System.out.println("2. Ver inventario (orden alfabetico)");
-            System.out.println("3. Buscar producto");
-            System.out.println("4. Registrar cliente y llenar su carrito");
-            System.out.println("5. Ver cola de clientes");
-            System.out.println("6. Atender siguiente cliente (imprime factura)");
-            System.out.println("7. Menu del avance 1 (lista enlazada / interfaz grafica)");
-            System.out.println("0. Salir");
-            opcion = leerEntero("Seleccione una opcion", 0, 7);
+                    + "  |  Clientes en cola: " + tienda.getColaClientes().getTamanio()
+                    + "  |  Ubicaciones en el mapa: " + tienda.getMapa().getCantidadVertices());
+            System.out.println("-- Inventario --");
+            System.out.println(" 1. Agregar producto al inventario");
+            System.out.println(" 2. Ver inventario (orden alfabetico)");
+            System.out.println(" 3. Buscar producto");
+            System.out.println("-- Clientes --");
+            System.out.println(" 4. Registrar cliente y llenar su carrito");
+            System.out.println(" 5. Ver cola de clientes");
+            System.out.println(" 6. Atender siguiente cliente (factura + ruta de entrega)");
+            System.out.println("-- Mapa de entregas --");
+            System.out.println(" 7. Ver mapa de entregas");
+            System.out.println(" 8. Agregar ubicacion (vertice)");
+            System.out.println(" 9. Agregar conexion entre ubicaciones (arista)");
+            System.out.println("10. Consultar ruta mas corta entre dos ubicaciones");
+            System.out.println("-- Otros --");
+            System.out.println("11. Menu del avance 1 (lista enlazada / interfaz grafica)");
+            System.out.println(" 0. Salir");
+            opcion = leerEntero("Seleccione una opcion", 0, 11);
             System.out.println("------------------------------------------");
             switch (opcion) {
                 case 1:
@@ -90,6 +107,19 @@ public class Main {
                     atenderCliente(tienda);
                     break;
                 case 7:
+                    System.out.println("--- Mapa de entregas (lista de adyacencia) ---");
+                    tienda.getMapa().imprimirMapa();
+                    break;
+                case 8:
+                    agregarUbicacion(tienda);
+                    break;
+                case 9:
+                    agregarConexion(tienda);
+                    break;
+                case 10:
+                    consultarRuta(tienda);
+                    break;
+                case 11:
                     menuAvance1(listaAvance1);
                     break;
                 case 0:
@@ -191,16 +221,26 @@ public class Main {
         System.out.println("  2. Afiliado");
         System.out.println("  3. Premium (se atiende primero)");
         int prioridad = leerEntero("Prioridad", 1, 3);
-        Cliente cliente = new Cliente(nombre, identificacion, prioridad);
+        String ubicacion = elegirUbicacion(tienda.getMapa(), "Ubicacion de entrega del cliente", true);
+        Cliente cliente = new Cliente(nombre, identificacion, prioridad, ubicacion);
 
         llenarCarrito(tienda, cliente);
         if (cliente.getCarrito().estaVacia()) {
             System.out.println("El carrito quedo vacio: el cliente no se agrego a la cola.");
             return;
         }
-        tienda.registrarCliente(cliente);
+        // Al entrar a la cola, la ubicacion se agrega sola al mapa si no existia.
+        boolean ubicacionNueva = tienda.registrarCliente(cliente);
         System.out.printf(Locale.US, "Cliente \"%s\" (%s) agregado a la cola. Total del carrito: %,.2f colones.%n",
                 paraConsola(cliente.getNombre()), cliente.getTipoCliente(), cliente.calcularTotalCarrito());
+        if (ubicacionNueva) {
+            System.out.println("La ubicacion \"" + paraConsola(cliente.getUbicacion())
+                    + "\" es nueva: se agrego al mapa, pero todavia no tiene conexiones.");
+            System.out.println("Sin una conexion con el resto del mapa, este cliente no se podra atender.");
+            while (preguntarSiNo("Desea conectarla ahora con otra ubicacion? (s/n)")) {
+                conectarDesde(tienda.getMapa(), cliente.getUbicacion());
+            }
+        }
     }
 
     /** Sub-ciclo para comprar: elige producto por numero o nombre y la cantidad, hasta que el usuario termine. */
@@ -238,16 +278,154 @@ public class Main {
         }
     }
 
-    /** Atiende al siguiente cliente segun su prioridad e imprime su factura. */
+    /**
+     * Atiende al siguiente cliente segun su prioridad: imprime su factura y la ruta de entrega
+     * mas corta desde la tienda (Dijkstra). Antes verifica que la ubicacion del cliente este
+     * conectada con la tienda; si no lo esta, no lo atiende y el cliente sigue en la cola.
+     */
     private static void atenderCliente(Tienda tienda) {
         System.out.println("--- Atender cliente ---");
-        Cliente cliente = tienda.atenderCliente();
-        if (cliente == null) {
+        Cliente siguiente = tienda.verSiguienteCliente();
+        if (siguiente == null) {
             System.out.println("Cola vacia: no hay clientes por atender.");
             return;
         }
+        if (!tienda.puedeEntregarA(siguiente)) {
+            String lugar = paraConsola(siguiente.getUbicacion());
+            System.out.println("No se puede atender a \"" + paraConsola(siguiente.getNombre()) + "\": su ubicacion \""
+                    + lugar + "\" esta desconectada de la tienda (" + paraConsola(tienda.getUbicacion()) + ").");
+            if (tienda.getMapa().contarConexiones(siguiente.getUbicacion()) == 0) {
+                System.out.println("\"" + lugar + "\" no tiene ninguna conexion en el mapa.");
+            }
+            System.out.println("Use la opcion 9 para conectarla y vuelva a intentarlo. El cliente sigue en la cola.");
+            return;
+        }
+        Cliente cliente = tienda.atenderCliente();
         tienda.imprimirFactura(cliente);
+        tienda.imprimirRutaEntrega(cliente);
         System.out.println("Cliente atendido. Quedan " + tienda.getColaClientes().getTamanio() + " en la cola.");
+    }
+
+    // ------------------------------------------------------------------
+    // Mapa de entregas (grafo)
+    // ------------------------------------------------------------------
+
+    /** Opcion 8: agrega una ubicacion nueva (vertice) y ofrece conectarla de una vez. */
+    private static void agregarUbicacion(Tienda tienda) {
+        System.out.println("--- Agregar ubicacion ---");
+        Grafo mapa = tienda.getMapa();
+        String nombre = leerNoVacio("Nombre de la nueva ubicacion");
+        if (!mapa.agregarVertice(nombre)) {
+            System.out.println("Ya existe la ubicacion \"" + paraConsola(mapa.obtenerNombreGuardado(nombre)) + "\".");
+            return;
+        }
+        String guardado = mapa.obtenerNombreGuardado(nombre);
+        System.out.println("Ubicacion \"" + paraConsola(guardado) + "\" agregada al mapa.");
+        while (preguntarSiNo("Desea conectarla con otra ubicacion? (s/n)")) {
+            conectarDesde(mapa, guardado);
+        }
+    }
+
+    /** Opcion 9: conecta dos ubicaciones existentes con una distancia (arista no dirigida). */
+    private static void agregarConexion(Tienda tienda) {
+        System.out.println("--- Agregar conexion ---");
+        Grafo mapa = tienda.getMapa();
+        if (mapa.getCantidadVertices() < 2) {
+            System.out.println("Se necesitan al menos 2 ubicaciones. Use la opcion 8 para agregar una.");
+            return;
+        }
+        String origen = elegirUbicacion(mapa, "Primera ubicacion", false);
+        conectarDesde(mapa, origen);
+    }
+
+    /** Pide la segunda ubicacion y la distancia, y crea la arista entre "origen" y esa ubicacion. */
+    private static void conectarDesde(Grafo mapa, String origen) {
+        String destino = elegirUbicacion(mapa, "Conectar \"" + paraConsola(origen) + "\" con", false);
+        if (ListaProductos.normalizar(destino).equals(ListaProductos.normalizar(origen))) {
+            System.out.println("No se puede conectar una ubicacion consigo misma.");
+            return;
+        }
+        if (mapa.existeArista(origen, destino)) {
+            System.out.println("Esas ubicaciones ya estan conectadas (las distancias no se modifican).");
+            return;
+        }
+        int distancia = leerEntero("Distancia en km", 1, 10000);
+        mapa.agregarArista(origen, destino, distancia);
+        System.out.println("Conexion agregada: " + paraConsola(origen) + " <-> " + paraConsola(destino)
+                + " (" + distancia + " km).");
+    }
+
+    /** Opcion 10: muestra el camino mas corto (Dijkstra) entre dos ubicaciones cualesquiera. */
+    private static void consultarRuta(Tienda tienda) {
+        System.out.println("--- Ruta mas corta ---");
+        Grafo mapa = tienda.getMapa();
+        String origen = elegirUbicacion(mapa, "Ubicacion de origen", false);
+        String destino = elegirUbicacion(mapa, "Ubicacion de destino", false);
+        Ruta ruta = mapa.buscarRuta(origen, destino);
+        if (ruta == null) {
+            System.out.println("No hay camino entre " + paraConsola(origen) + " y " + paraConsola(destino)
+                    + ": estan desconectadas.");
+        } else {
+            System.out.println("Ruta:      " + ruta.caminoComoTexto());
+            System.out.println("Distancia: " + ruta.getDistanciaTotal() + " km");
+        }
+    }
+
+    /**
+     * Muestra las ubicaciones numeradas y deja elegir una por numero o por nombre.
+     * Si permitirNueva es true, un nombre que no existe se acepta como ubicacion nueva
+     * (se agregara al mapa cuando el cliente entre a la cola); si es false, se vuelve a preguntar.
+     * Retorna el nombre como esta guardado en el mapa, o el texto escrito si es nueva.
+     */
+    private static String elegirUbicacion(Grafo mapa, String pregunta, boolean permitirNueva) {
+        String[] nombres = mapa.obtenerNombresVertices();
+        System.out.println("Ubicaciones del mapa:");
+        for (int i = 0; i < nombres.length; i++) {
+            System.out.printf("  %2d. %s%n", i + 1, paraConsola(nombres[i]));
+        }
+        while (true) {
+            String texto = leerNoVacio(pregunta + " (numero o nombre" + (permitirNueva ? ", o un nombre nuevo" : "") + ")");
+            if (esNumero(texto)) {
+                int numero = (texto.length() > 9) ? 0 : Integer.parseInt(texto);
+                if (numero >= 1 && numero <= nombres.length) {
+                    return nombres[numero - 1];
+                }
+                System.out.println("Numero fuera de rango. Escriba del 1 al " + nombres.length + ".");
+            } else if (mapa.existeVertice(texto)) {
+                return mapa.obtenerNombreGuardado(texto);
+            } else if (permitirNueva) {
+                return texto;
+            } else {
+                System.out.println("No existe la ubicacion \"" + paraConsola(texto) + "\". Use la opcion 8 para agregarla.");
+            }
+        }
+    }
+
+    /**
+     * Carga el mapa basico de entregas (distancias aproximadas en km por carretera en la GAM).
+     * La tienda esta en San Pedro, que ya es un vertice desde que se creo la Tienda.
+     */
+    private static void cargarMapaBasico(Grafo mapa) {
+        String[] ubicaciones = {"San Pedro", "San Jose Centro", "Curridabat", "Zapote", "Desamparados",
+            "Moravia", "Tibas", "Heredia", "Escazu", "Santa Ana", "Alajuela", "Cartago"};
+        for (String ubicacion : ubicaciones) {
+            mapa.agregarVertice(ubicacion); // San Pedro ya existe: no se duplica
+        }
+        mapa.agregarArista("San Pedro", "San Jose Centro", 4);
+        mapa.agregarArista("San Pedro", "Curridabat", 3);
+        mapa.agregarArista("San Pedro", "Zapote", 3);
+        mapa.agregarArista("San Pedro", "Moravia", 5);
+        mapa.agregarArista("Zapote", "Curridabat", 3);
+        mapa.agregarArista("Zapote", "Desamparados", 5);
+        mapa.agregarArista("San Jose Centro", "Desamparados", 5);
+        mapa.agregarArista("San Jose Centro", "Tibas", 4);
+        mapa.agregarArista("San Jose Centro", "Escazu", 8);
+        mapa.agregarArista("Tibas", "Moravia", 4);
+        mapa.agregarArista("Tibas", "Heredia", 7);
+        mapa.agregarArista("Heredia", "Alajuela", 12);
+        mapa.agregarArista("Escazu", "Santa Ana", 7);
+        mapa.agregarArista("Santa Ana", "Alajuela", 15);
+        mapa.agregarArista("Curridabat", "Cartago", 17);
     }
 
     /** Carga 10 productos de ejemplo para probar el programa rapidamente. */
