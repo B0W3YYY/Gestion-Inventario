@@ -2,6 +2,52 @@
 
 Proyecto grupal del curso SOFT-10 (Estructuras de Datos), CENFOTEC.
 
+## Informe final: mapa de entregas (Grafo + Dijkstra)
+
+La version final agrega un **Grafo ponderado y no dirigido** (`Grafo`) que guarda las ubicaciones
+(vertices) y las distancias en km entre ellas (aristas). Al atender a un cliente, ademas de la factura,
+se imprime el **camino mas corto** desde la Tienda hasta su ubicacion, calculado con **Dijkstra**.
+
+| Estructura | Clase | Para que se usa |
+|---|---|---|
+| Grafo (lista de adyacencia enlazada) | `Grafo` | Mapa de entregas: ubicaciones y distancias |
+
+- `Grafo`: lista enlazada de `Vertice`; cada vertice tiene su propia lista enlazada de `Arista`
+  (vecino + distancia). Como es no dirigido, `agregarArista(A, B, d)` guarda la arista en A y en B.
+  Metodos: `agregarVertice`, `agregarArista` (rechaza duplicadas, lazos y distancias <= 0),
+  `existeVertice`, `existeArista`, `contarConexiones`, `buscarRuta` (Dijkstra), `estanConectados`, `imprimirMapa`.
+- `Ruta`: resultado de Dijkstra (paradas en orden y distancia total).
+- `Cliente` y `Tienda` ahora tienen un atributo `ubicacion`. La Tienda guarda el `mapa`.
+- Al registrar un cliente en la cola, su ubicacion se agrega **automaticamente** como vertice.
+- Al atender (opcion 6) se verifica que la ubicacion del cliente este conectada con la Tienda;
+  si no lo esta, no se atiende y el cliente sigue en la cola.
+- Al arrancar se carga un mapa basico de 12 ubicaciones de la GAM y 15 conexiones (Tienda en San Pedro).
+
+### Dijkstra (`Grafo.buscarRuta`)
+
+1. `distancia[origen] = 0`, las demas en infinito.
+2. Se toma el vertice no visitado con menor distancia y se marca como visitado.
+3. Se relajan sus aristas: si `distancia[actual] + peso < distancia[vecino]`, se actualiza y se anota `anterior[vecino]`.
+4. Se repite hasta llegar al destino o no quedar vertices alcanzables (si el destino queda en infinito, estan desconectados).
+5. El camino se reconstruye desde el destino siguiendo `anterior`. Complejidad O(V^2).
+
+### Menu final
+
+```
+ 1. Agregar producto al inventario
+ 2. Ver inventario (orden alfabetico)
+ 3. Buscar producto
+ 4. Registrar cliente y llenar su carrito
+ 5. Ver cola de clientes
+ 6. Atender siguiente cliente (factura + ruta de entrega)
+ 7. Ver mapa de entregas
+ 8. Agregar ubicacion (vertice)
+ 9. Agregar conexion entre ubicaciones (arista)
+10. Consultar ruta mas corta entre dos ubicaciones
+11. Menu del avance 1 (lista enlazada / interfaz grafica)
+ 0. Salir
+```
+
 ## Avance 2: la Tienda
 
 El menu principal (`menu()` en `Main`) ahora es el de una **Tienda** que usa tres estructuras
